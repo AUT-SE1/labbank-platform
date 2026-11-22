@@ -1,0 +1,9 @@
+# Who must approve what. Team slugs are the GitHub teams of the AUT-SE1 organisation.
+*                         @AUT-SE1/tas
+/versions.env             @AUT-SE1/tas
+/env/account.env          @AUT-SE1/s1-account @AUT-SE1/tas
+/env/ledger.env           @AUT-SE1/s2-ledger @AUT-SE1/tas
+/env/payment.env          @AUT-SE1/s3-payment @AUT-SE1/tas
+/env/risk.env             @AUT-SE1/s4-risk @AUT-SE1/tas
+/env/settlement.env       @AUT-SE1/s5-settlement @AUT-SE1/tas
+/env/reconciliation.env   @AUT-SE1/s6-reconciliation @AUT-SE1/tas

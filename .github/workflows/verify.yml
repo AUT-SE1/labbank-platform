@@ -1,0 +1,44 @@
+# Throw-away staging. On every pull request (and on main after merge) a fresh GitHub-hosted
+# runner starts exactly what versions.env says, runs the smoke test, uploads the logs, and is
+# deleted. This is our staging until the course server exists, and stays as the PR gate after.
+name: verify
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: verify-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: versions.env pins immutable images
+        run: bash scripts/check-versions.sh
+      - name: Throw-away database passwords
+        run: |
+          for s in ACCOUNT LEDGER PAYMENT RISK SETTLEMENT RECONCILIATION; do
+            echo "${s}_DB_PASSWORD=$(openssl rand -hex 16)"
+          done > .env
+      - name: Start the system
+        run: bash scripts/up.sh
+      - name: Smoke test
+        run: bash scripts/smoke-test.sh
+      - name: Collect logs
+        if: always()
+        run: |
+          . scripts/lib.sh
+          mkdir -p logs
+          compose ps -a > logs/ps.txt 2>&1 || true
+          compose logs --no-color --timestamps > logs/compose.log 2>&1 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: staging-logs
+          path: logs/

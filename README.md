@@ -1,0 +1,50 @@
+# labbank-platform
+
+مخزن مشترک کلاس: **کل LabBank روی یک ماشین.** کد هیچ سرویسی اینجا نیست؛ فقط اینکه **کدوم نسخه از هر سرویس** با **چه تنظیماتی** اجرا بشه.
+
+```
+versions.env          کدوم Image از هر سرویس (با برچسب و Digest)
+env/<service>.env     تنظیمات زمان اجرای هر سرویس (مال تیم همون سرویس)
+compose.yaml          شش سرویس و شش PostgreSQL
+scripts/              check-versions، up، smoke-test
+.github/workflows/    verify (هر PR) و deploy-staging (بعد از راه‌اندازی سرور)
+```
+
+## قانون اصلی
+
+> **هیچ‌کس Staging رو دستی تغییر نمی‌ده.** برای تغییر چیزی که اجرا می‌شه، فایل رو با Pull Request عوض کنید.
+
+## استقرار سرویس تیم (هر بار همین چهار قدم)
+
+1. در ریپوی تیم، `release.yml` روی `main` (یا تگ `vX.Y.Z`) سبز شده و Image در GHCR هست. Package رو **Public** کنید (صفحه‌ی Package ← Package settings ← Change visibility).
+2. در این مخزن یه Branch بسازید (`deploy/<service>-<version>`) و فقط خط سرویس خودتون رو در `versions.env` عوض کنید:
+   ```
+   LEDGER_IMAGE=ghcr.io/<owner>/labbank-ledger:0.8.0@sha256:<digest از Summary اجرای release>
+   ```
+   اگه تنظیمات تغییر کرده، `env/<service>.env` خودتون رو هم عوض کنید.
+3. Pull Request باز کنید و قالبش رو پر کنید. Workflow **verify** روی یه ماشین موقت GitHub کل سیستم رو با همین `versions.env` بالا میاره و Smoke Test می‌زنه. لاگ همه‌ی سرویس‌ها به‌صورت Artifact با نام `staging-logs` ذخیره می‌شه.
+4. verify سبز + تأیید TA ← Merge.
+
+## قواعد `versions.env`
+
+- همیشه **برچسب و Digest** با هم: `name:tag@sha256:...`. برچسب برای آدم‌هاست، Digest برای ماشین. `latest` ممنوع.
+- اسم Image حروف کوچک و به شکل `ghcr.io/<owner>/labbank-<service>`.
+- خط خالی یعنی سرویس هنوز مستقر نشده و اجرا نمی‌شه.
+- `scripts/check-versions.sh` همه‌ی این‌ها رو چک می‌کنه و verify بدون اون جلو نمی‌ره.
+
+## Rollback
+
+نسخه‌ی جدید خراب بود؟ همون Pull Request رو در GitHub **Revert** کنید و Revert رو Merge کنید. پیش‌شرط: Migrationهای نسخه‌ی جدید با Image قبلی سازگار باشن (Expand/Contract).
+
+## اجرای کل سیستم روی لپ‌تاپ («Staging محلی»)
+
+```bash
+cp .env.example .env
+bash scripts/up.sh
+bash scripts/smoke-test.sh
+```
+Git Bash روی ویندوز کافیه. Smoke Test سرتاسری (M7) به `jq` و هر چهار سرویس S1 تا S4 نیاز داره؛ اگه یکی مستقر نشده باشه، اون بخش رد می‌شه.
+
+## Staging واقعی
+
+وقتی سرور درس آماده بشه، یه Self-hosted Runner با Label `staging` روی اون نصب می‌شه و Workflow **deploy-staging** بعد از هر Merge همین `scripts/up.sh` رو اونجا اجرا می‌کنه. تا اون موقع این Workflow خاموشه (متغیر مخزن `STAGING_ENABLED`) و verify نقش Staging رو داره.

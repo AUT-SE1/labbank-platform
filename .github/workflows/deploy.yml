@@ -1,0 +1,35 @@
+# Real staging: after every merge to main, the self-hosted runner on the course server brings the
+# machine to the state in versions.env. Switched off until that server exists:
+# set the repository variable STAGING_ENABLED=true (Settings > Secrets and variables > Actions).
+# Repository secret STAGING_ENV = the full .env file (database passwords).
+name: deploy-staging
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: staging
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: vars.STAGING_ENABLED == 'true'
+    runs-on: [self-hosted, staging]
+    environment: staging
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Runtime secrets
+        env:
+          STAGING_ENV: ${{ secrets.STAGING_ENV }}
+        run: printf '%s\n' "$STAGING_ENV" > .env
+      - name: Deploy
+        run: bash scripts/up.sh
+      - name: Smoke test
+        run: bash scripts/smoke-test.sh
+      - name: Status
+        if: always()
+        run: |
+          . scripts/lib.sh
+          compose ps -a

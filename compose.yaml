@@ -1,0 +1,141 @@
+# LabBank system on one machine (staging).
+# What runs is decided by versions.env: a service whose image line is empty is not started.
+# Start it with scripts/up.sh, not by hand:
+#   bash scripts/up.sh            (reads versions.env and .env)
+# Needs Docker Compose v2 (tested on 2.31): env/*.env files use ${...} from .env.
+x-db: &db
+  image: postgres:16-alpine
+  restart: unless-stopped
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+    interval: 3s
+    timeout: 3s
+    retries: 30
+
+x-svc: &svc
+  restart: unless-stopped
+  pull_policy: always
+
+services:
+
+  # S1
+  account:
+    <<: *svc
+    profiles: [account]
+    image: ${ACCOUNT_IMAGE:-}
+    env_file: env/account.env
+    ports: ["8081:8081"]
+    depends_on:
+      account-db:
+        condition: service_healthy
+  account-db:
+    <<: *db
+    profiles: [account]
+    environment:
+      POSTGRES_USER: account
+      POSTGRES_PASSWORD: ${ACCOUNT_DB_PASSWORD:?missing in .env}
+      POSTGRES_DB: account
+    volumes: [account-data:/var/lib/postgresql/data]
+
+  # S2
+  ledger:
+    <<: *svc
+    profiles: [ledger]
+    image: ${LEDGER_IMAGE:-}
+    env_file: env/ledger.env
+    ports: ["8082:8082"]
+    depends_on:
+      ledger-db:
+        condition: service_healthy
+  ledger-db:
+    <<: *db
+    profiles: [ledger]
+    environment:
+      POSTGRES_USER: ledger
+      POSTGRES_PASSWORD: ${LEDGER_DB_PASSWORD:?missing in .env}
+      POSTGRES_DB: ledger
+    volumes: [ledger-data:/var/lib/postgresql/data]
+
+  # S3
+  payment:
+    <<: *svc
+    profiles: [payment]
+    image: ${PAYMENT_IMAGE:-}
+    env_file: env/payment.env
+    ports: ["8083:8083"]
+    depends_on:
+      payment-db:
+        condition: service_healthy
+  payment-db:
+    <<: *db
+    profiles: [payment]
+    environment:
+      POSTGRES_USER: payment
+      POSTGRES_PASSWORD: ${PAYMENT_DB_PASSWORD:?missing in .env}
+      POSTGRES_DB: payment
+    volumes: [payment-data:/var/lib/postgresql/data]
+
+  # S4
+  risk:
+    <<: *svc
+    profiles: [risk]
+    image: ${RISK_IMAGE:-}
+    env_file: env/risk.env
+    ports: ["8084:8084"]
+    depends_on:
+      risk-db:
+        condition: service_healthy
+  risk-db:
+    <<: *db
+    profiles: [risk]
+    environment:
+      POSTGRES_USER: risk
+      POSTGRES_PASSWORD: ${RISK_DB_PASSWORD:?missing in .env}
+      POSTGRES_DB: risk
+    volumes: [risk-data:/var/lib/postgresql/data]
+
+  # S5
+  settlement:
+    <<: *svc
+    profiles: [settlement]
+    image: ${SETTLEMENT_IMAGE:-}
+    env_file: env/settlement.env
+    ports: ["8085:8085"]
+    depends_on:
+      settlement-db:
+        condition: service_healthy
+  settlement-db:
+    <<: *db
+    profiles: [settlement]
+    environment:
+      POSTGRES_USER: settlement
+      POSTGRES_PASSWORD: ${SETTLEMENT_DB_PASSWORD:?missing in .env}
+      POSTGRES_DB: settlement
+    volumes: [settlement-data:/var/lib/postgresql/data]
+
+  # S6
+  reconciliation:
+    <<: *svc
+    profiles: [reconciliation]
+    image: ${RECONCILIATION_IMAGE:-}
+    env_file: env/reconciliation.env
+    ports: ["8086:8086"]
+    depends_on:
+      reconciliation-db:
+        condition: service_healthy
+  reconciliation-db:
+    <<: *db
+    profiles: [reconciliation]
+    environment:
+      POSTGRES_USER: reconciliation
+      POSTGRES_PASSWORD: ${RECONCILIATION_DB_PASSWORD:?missing in .env}
+      POSTGRES_DB: reconciliation
+    volumes: [reconciliation-data:/var/lib/postgresql/data]
+
+volumes:
+  account-data:
+  ledger-data:
+  payment-data:
+  risk-data:
+  settlement-data:
+  reconciliation-data:
