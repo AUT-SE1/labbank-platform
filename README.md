@@ -24,14 +24,24 @@ scripts/              check-versions، up، smoke-test
    ```
    اگه تنظیمات تغییر کرده، `env/<service>.env` خودتون رو هم عوض کنید.
 3. Pull Request باز کنید و قالبش رو پر کنید. Workflow **verify** روی یه ماشین موقت GitHub کل سیستم رو با همین `versions.env` بالا میاره و Smoke Test می‌زنه. لاگ همه‌ی سرویس‌ها به‌صورت Artifact با نام `staging-logs` ذخیره می‌شه.
-4. verify سبز + تأیید TA ← Merge.
+4. verify سبز + تأیید TA ← Merge. اگه در این فاصله PR تیم دیگه‌ای Merge شد، GitHub می‌گه Branch قدیمیه: **Update branch** بزنید تا verify با main تازه دوباره اجرا بشه.
 
 ## قواعد `versions.env`
 
+- فقط **خط موجود سرویس خودتون** رو عوض کنید؛ خط تازه اضافه نکنید و به خط بقیه دست نزنید. خط توضیح بالای هر سرویس عمداً اونجاست تا PR دو تیم در Git با هم Conflict نخورن.
 - همیشه **برچسب و Digest** با هم: `name:tag@sha256:...`. برچسب برای آدم‌هاست، Digest برای ماشین. `latest` ممنوع.
-- اسم Image حروف کوچک و به شکل `ghcr.io/<owner>/labbank-<service>`.
+- برچسب باید واقعاً در GHCR وجود داشته باشه و به همون Digest اشاره کنه؛ Digest رو از Summary اجرای release کپی کنید.
+- اسم Image حروف کوچک و به شکل `ghcr.io/<owner>/labbank-<service>`. Package باید Public باشه.
 - خط خالی یعنی سرویس هنوز مستقر نشده و اجرا نمی‌شه.
-- `scripts/check-versions.sh` همه‌ی این‌ها رو چک می‌کنه و verify بدون اون جلو نمی‌ره.
+- `scripts/check-versions.sh` همه‌ی این‌ها رو چک می‌کنه (از جمله با پرسیدن از خود GHCR) و verify بدون اون جلو نمی‌ره. روی لپ‌تاپ بدون اینترنت: `CHECK_REGISTRY=0`.
+
+## Secretها
+
+- هیچ مقدار Secret در این مخزن نیست. `env/<service>.env` فقط `${KEY}` می‌نویسه و مقدارش از `.env` میاد.
+- `.env.example` فهرست **همه‌ی** کلیدهاست. verify برای هر کلید اون فایل یه مقدار تصادفی تازه می‌سازه؛ Staging واقعی مقدارها رو از Secret مخزن `STAGING_ENV` می‌گیره.
+- Secret مشترک بین دو سرویس (جلسه‌ی ۱۲): اسم `<CALLER>_TO_<CALLEE>_<WHAT>`، مثلاً `S5_TO_S3_WEBHOOK_SECRET`. هر دو تیم در فایل خودشون می‌نویسن `WEBHOOK_SECRET=${S5_TO_S3_WEBHOOK_SECRET}`.
+- کلید تازه لازم دارید؟ در همون PR استقرار به `.env.example` اضافه‌ش کنید؛ TA مقدار واقعی رو در `STAGING_ENV` می‌ذاره.
+- مقدارها hex تصادفی‌اند. اگه سرویستون قالب دیگه‌ای می‌خواد (کلید PEM، هش توکن)، خودش موقع شروع از همین مقدار بسازه.
 
 ## Broker پیام (RabbitMQ و Kafka)
 
