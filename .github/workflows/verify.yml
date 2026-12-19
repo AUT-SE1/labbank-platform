@@ -21,17 +21,16 @@ jobs:
       - uses: actions/checkout@v4
       - name: versions.env pins immutable images
         run: bash scripts/check-versions.sh
-      - name: Throw-away database passwords
+      - name: Throw-away secrets (a random value for every key in .env.example)
         run: |
-          {
-            for s in ACCOUNT LEDGER PAYMENT RISK SETTLEMENT RECONCILIATION; do
-              echo "${s}_DB_PASSWORD=$(openssl rand -hex 16)"
-            done
-            echo "ACCOUNT_JWT_SECRET=$(openssl rand -hex 32)"
-          } > .env
+          grep -E '^[A-Z][A-Z0-9_]*=' .env.example | cut -d= -f1 | sort -u \
+            | while read -r key; do echo "${key}=$(openssl rand -hex 32)"; done > .env
+          echo "generated: $(cut -d= -f1 .env | tr '\n' ' ')"
       - name: Start the system
         run: bash scripts/up.sh
       - name: Smoke test
+        env:
+          M7_REQUIRED: ${{ vars.M7_REQUIRED }}
         run: bash scripts/smoke-test.sh
       - name: Collect logs
         if: always()

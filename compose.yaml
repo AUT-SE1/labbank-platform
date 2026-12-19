@@ -3,6 +3,8 @@
 # Start it with scripts/up.sh, not by hand:
 #   bash scripts/up.sh            (reads versions.env and .env)
 # Needs Docker Compose v2 (tested on 2.31): env/*.env files use ${...} from .env.
+# Every service reads env/common.env first (broker addresses), then its own env/<service>.env,
+# so a team can override a common value in its own file.
 x-db: &db
   image: postgres:16-alpine
   restart: unless-stopped
@@ -18,12 +20,51 @@ x-svc: &svc
 
 services:
 
+  # Message brokers, shared by all services. They have no profile, so they always start.
+  # RabbitMQ: the topic exchange labbank.events (S1, S2, S4, S6 events). Default vhost "/".
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: labbank
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?missing in .env}
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  # Kafka (KRaft, one node): S3 <-> S5 commands and results, S5 <-> S6 reports.
+  # Inside the compose network the address is kafka:9092. Topics are created on first use.
+  kafka:
+    image: apache/kafka:3.9.0
+    restart: unless-stopped
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_NUM_PARTITIONS: 3
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+
   # S1
   account:
     <<: *svc
     profiles: [account]
     image: ${ACCOUNT_IMAGE:-}
-    env_file: env/account.env
+    env_file: [env/common.env, env/account.env]
     ports: ["8081:8081"]
     depends_on:
       account-db:
@@ -42,7 +83,7 @@ services:
     <<: *svc
     profiles: [ledger]
     image: ${LEDGER_IMAGE:-}
-    env_file: env/ledger.env
+    env_file: [env/common.env, env/ledger.env]
     ports: ["8082:8082"]
     depends_on:
       ledger-db:
@@ -61,7 +102,7 @@ services:
     <<: *svc
     profiles: [payment]
     image: ${PAYMENT_IMAGE:-}
-    env_file: env/payment.env
+    env_file: [env/common.env, env/payment.env]
     ports: ["8083:8083"]
     depends_on:
       payment-db:
@@ -80,7 +121,7 @@ services:
     <<: *svc
     profiles: [risk]
     image: ${RISK_IMAGE:-}
-    env_file: env/risk.env
+    env_file: [env/common.env, env/risk.env]
     ports: ["8084:8084"]
     depends_on:
       risk-db:
@@ -99,7 +140,7 @@ services:
     <<: *svc
     profiles: [settlement]
     image: ${SETTLEMENT_IMAGE:-}
-    env_file: env/settlement.env
+    env_file: [env/common.env, env/settlement.env]
     ports: ["8085:8085"]
     depends_on:
       settlement-db:
@@ -118,7 +159,7 @@ services:
     <<: *svc
     profiles: [reconciliation]
     image: ${RECONCILIATION_IMAGE:-}
-    env_file: env/reconciliation.env
+    env_file: [env/common.env, env/reconciliation.env]
     ports: ["8086:8086"]
     depends_on:
       reconciliation-db:
