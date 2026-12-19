@@ -24,7 +24,7 @@ jobs:
       - name: Throw-away secrets (a random value for every key in .env.example)
         run: |
           grep -E '^[A-Z][A-Z0-9_]*=' .env.example | cut -d= -f1 | sort -u \
-            | while read -r key; do echo "${key}=$(openssl rand -hex 24)"; done > .env
+            | while read -r key; do echo "${key}=$(openssl rand -hex 32)"; done > .env
           echo "generated: $(cut -d= -f1 .env | tr '\n' ' ')"
       - name: Start the system
         run: bash scripts/up.sh
