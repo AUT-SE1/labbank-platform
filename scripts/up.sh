@@ -11,5 +11,7 @@ if [ -z "$(deployed)" ]; then
 fi
 echo "starting: $(deployed)"
 compose pull --quiet
+# Brokers first, so that services which connect at startup find them.
+compose up -d --wait rabbitmq kafka
 compose up -d --remove-orphans
 compose ps

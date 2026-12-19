@@ -28,10 +28,13 @@ jobs:
               echo "${s}_DB_PASSWORD=$(openssl rand -hex 16)"
             done
             echo "ACCOUNT_JWT_SECRET=$(openssl rand -hex 32)"
+            echo "RABBITMQ_PASSWORD=$(openssl rand -hex 16)"
           } > .env
       - name: Start the system
         run: bash scripts/up.sh
       - name: Smoke test
+        env:
+          M7_REQUIRED: ${{ vars.M7_REQUIRED }}
         run: bash scripts/smoke-test.sh
       - name: Collect logs
         if: always()

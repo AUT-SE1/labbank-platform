@@ -27,6 +27,8 @@ jobs:
       - name: Deploy
         run: bash scripts/up.sh
       - name: Smoke test
+        env:
+          M7_REQUIRED: ${{ vars.M7_REQUIRED }}
         run: bash scripts/smoke-test.sh
       - name: Status
         if: always()

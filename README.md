@@ -4,8 +4,9 @@
 
 ```
 versions.env          کدوم Image از هر سرویس (با برچسب و Digest)
+env/common.env        تنظیمات مشترک همه (آدرس RabbitMQ و Kafka؛ مال TAها)
 env/<service>.env     تنظیمات زمان اجرای هر سرویس (مال تیم همون سرویس)
-compose.yaml          شش سرویس و شش PostgreSQL
+compose.yaml          شش سرویس، شش PostgreSQL، RabbitMQ و Kafka
 scripts/              check-versions، up، smoke-test
 .github/workflows/    verify (هر PR) و deploy-staging (بعد از راه‌اندازی سرور)
 ```
@@ -31,6 +32,22 @@ scripts/              check-versions، up، smoke-test
 - اسم Image حروف کوچک و به شکل `ghcr.io/<owner>/labbank-<service>`.
 - خط خالی یعنی سرویس هنوز مستقر نشده و اجرا نمی‌شه.
 - `scripts/check-versions.sh` همه‌ی این‌ها رو چک می‌کنه و verify بدون اون جلو نمی‌ره.
+
+## Broker پیام (RabbitMQ و Kafka)
+
+هر دو همیشه بالا میان، چه سرویسی مستقر شده باشه چه نه. هر سرویس اول `env/common.env` و بعد `env/<service>.env` خودش رو می‌خونه؛ مقدار فایل خودتون برنده‌ست.
+
+| Broker | آدرس داخل Compose | متغیر در common.env |
+|---|---|---|
+| RabbitMQ (exchange `labbank.events`) | `rabbitmq:5672`، vhost `/` | `RABBITMQ_URL` |
+| Kafka | `kafka:9092` | `KAFKA_BOOTSTRAP_SERVERS` |
+
+اگه سرویستون اسم دیگه‌ای می‌خونه (مثلاً `KAFKA_S3_BOOTSTRAP_SERVERS`)، همون اسم رو با مقدار `kafka:9092` در `env/<service>.env` خودتون بذارید. Topicها با اولین استفاده ساخته می‌شن. هیچ‌وقت `localhost:9092` نذارید: داخل Container، `localhost` خود Container خودتونه.
+
+## Smoke Test
+
+1. هر سرویس مستقرشده باید به `/ready` جواب بده. این بخش **همیشه** جلوی Merge رو می‌گیره.
+2. **M7** (وقتی S1 تا S4 همه مستقرن): ورود مشتری Seed به S1، ساخت انتقال داخلی در S3 با همون توکن، و پیگیری تا `COMPLETED`. مقدارها در `smoke.env`. فعلاً M7 فقط **هشدار** می‌ده و جلوی Merge رو نمی‌گیره؛ بعد از جلسه‌ی ۱۲ (هویت سرویس‌به‌سرویس) با متغیر مخزن `M7_REQUIRED=true` اجباری می‌شه.
 
 ## Rollback
 
