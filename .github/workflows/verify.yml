@@ -25,6 +25,9 @@ jobs:
         run: |
           grep -E '^[A-Z][A-Z0-9_]*=' .env.example | cut -d= -f1 | sort -u \
             | while read -r key; do echo "${key}=$(openssl rand -hex 32)"; done > .env
+          service_key=$(grep '^S3_TO_S4_SERVICE_KEY=' .env | cut -d= -f2-)
+          key_hash=$(printf '%s' "$service_key" | sha256sum | cut -d' ' -f1)
+          sed -i "s/^S3_TO_S4_SERVICE_KEY_SHA256=.*/S3_TO_S4_SERVICE_KEY_SHA256=$key_hash/" .env
           echo "generated: $(cut -d= -f1 .env | tr '\n' ' ')"
       - name: Start the system
         run: bash scripts/up.sh

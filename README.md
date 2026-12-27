@@ -37,6 +37,13 @@ scripts/              check-versions، up، smoke-test
 
 ## Secretها
 
+For S3-to-S4 authentication, provision `S3_TO_S4_SERVICE_KEY` as a random
+secret and `S3_TO_S4_SERVICE_KEY_SHA256` as its lowercase SHA-256 hex digest in
+`STAGING_ENV`. Update both together during rotation. Payment must send the key
+in `X-Service-Key`; Risk receives only the digest. The verify workflow creates a
+matching temporary pair. Do not deploy the new Risk policy before S3 sends the
+header.
+
 - هیچ مقدار Secret در این مخزن نیست. `env/<service>.env` فقط `${KEY}` می‌نویسه و مقدارش از `.env` میاد.
 - `.env.example` فهرست **همه‌ی** کلیدهاست. verify برای هر کلید اون فایل یه مقدار تصادفی تازه می‌سازه؛ Staging واقعی مقدارها رو از Secret مخزن `STAGING_ENV` می‌گیره.
 - Secret مشترک بین دو سرویس (جلسه‌ی ۱۲): اسم `<CALLER>_TO_<CALLEE>_<WHAT>`، مثلاً `S5_TO_S3_WEBHOOK_SECRET`. هر دو تیم در فایل خودشون می‌نویسن `WEBHOOK_SECRET=${S5_TO_S3_WEBHOOK_SECRET}`.
