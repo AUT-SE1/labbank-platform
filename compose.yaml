@@ -123,8 +123,51 @@ services:
     image: ${RISK_IMAGE:-}
     env_file: [env/common.env, env/risk.env]
     ports: ["8084:8084"]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8084/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
     depends_on:
       risk-db:
+        condition: service_healthy
+  risk-velocity:
+    <<: *svc
+    profiles: [risk]
+    image: ${RISK_IMAGE:-}
+    env_file: [env/common.env, env/risk.env]
+    environment:
+      PROMETHEUS_MULTIPROC_DIR: ""
+    entrypoint: ["python", "s4_rsk/manage.py"]
+    command: ["consume_entryposted"]
+    depends_on:
+      risk:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+  risk-delivery:
+    <<: *svc
+    profiles: [risk]
+    image: ${RISK_IMAGE:-}
+    env_file: [env/common.env, env/risk.env]
+    environment:
+      PROMETHEUS_MULTIPROC_DIR: ""
+    entrypoint: ["python", "s4_rsk/manage.py"]
+    command: ["deliver_decisions"]
+    depends_on:
+      risk:
+        condition: service_healthy
+  risk-quota:
+    <<: *svc
+    profiles: [risk]
+    image: ${RISK_IMAGE:-}
+    env_file: [env/common.env, env/risk.env]
+    environment:
+      PROMETHEUS_MULTIPROC_DIR: ""
+    entrypoint: ["python", "s4_rsk/manage.py"]
+    command: ["reconcile_quota", "--loop"]
+    depends_on:
+      risk:
         condition: service_healthy
   risk-db:
     <<: *db
