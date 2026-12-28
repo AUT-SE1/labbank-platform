@@ -30,6 +30,9 @@ jobs:
           printf 'RISK_CALLBACK_PRIVATE_KEY_PEM=' >> .env
           openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 2>/dev/null \
             | awk '{printf "%s\\n", $0} END {print ""}' >> .env
+          service_key=$(grep '^S3_TO_S4_SERVICE_KEY=' .env | cut -d= -f2-)
+          key_hash=$(printf '%s' "$service_key" | sha256sum | cut -d' ' -f1)
+          sed -i "s/^S3_TO_S4_SERVICE_KEY_SHA256=.*/S3_TO_S4_SERVICE_KEY_SHA256=$key_hash/" .env
           echo "generated: $(cut -d= -f1 .env | tr '\n' ' ')"
       - name: Start the system
         run: bash scripts/up.sh
