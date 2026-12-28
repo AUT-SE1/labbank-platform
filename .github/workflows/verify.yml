@@ -25,6 +25,14 @@ jobs:
         run: |
           grep -E '^[A-Z][A-Z0-9_]*=' .env.example | cut -d= -f1 | sort -u \
             | while read -r key; do echo "${key}=$(openssl rand -hex 32)"; done > .env
+          # Verification only. Staging supplies a persistent signing key through STAGING_ENV.
+          sed -i '/^RISK_CALLBACK_PRIVATE_KEY_PEM=/d' .env
+          printf 'RISK_CALLBACK_PRIVATE_KEY_PEM=' >> .env
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 2>/dev/null \
+            | awk '{printf "%s\\n", $0} END {print ""}' >> .env
+          service_key=$(grep '^S3_TO_S4_SERVICE_KEY=' .env | cut -d= -f2-)
+          key_hash=$(printf '%s' "$service_key" | sha256sum | cut -d' ' -f1)
+          sed -i "s/^S3_TO_S4_SERVICE_KEY_SHA256=.*/S3_TO_S4_SERVICE_KEY_SHA256=$key_hash/" .env
           echo "generated: $(cut -d= -f1 .env | tr '\n' ' ')"
       - name: Start the system
         run: bash scripts/up.sh
@@ -32,6 +40,29 @@ jobs:
         env:
           M7_REQUIRED: ${{ vars.M7_REQUIRED }}
         run: bash scripts/smoke-test.sh
+      - name: Check S4 workers and payment login
+        run: |
+          . scripts/lib.sh
+          if [ -n "$(image_of risk)" ]; then
+            for worker in risk-velocity risk-delivery risk-quota; do
+              compose ps --status running --services | grep -Fx "$worker"
+            done
+            compose exec -T risk python - <<'PY'
+          import json, os, httpx
+          data = json.dumps({
+              "username": os.environ["S3_TO_S4_SERVICE_USERNAME"],
+              "password": os.environ["S3_TO_S4_SERVICE_PASSWORD"],
+          }).encode()
+          with httpx.Client(base_url="http://localhost:8084") as client:
+              result = client.post("/api/v1/auth/token/", content=iter([data[:8], data[8:]]),
+                                   headers={"Content-Type": "application/json"})
+              result.raise_for_status()
+              assert result.json()["access"]
+              keys = [client.get("/.well-known/jwks.json", headers={"Connection": "close"})
+                      .raise_for_status().json()["keys"] for _ in range(8)]
+              assert keys[0] and all(key == keys[0] for key in keys)
+          PY
+          fi
       - name: Collect logs
         if: always()
         run: |
